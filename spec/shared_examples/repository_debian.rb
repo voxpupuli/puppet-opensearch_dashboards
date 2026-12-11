@@ -17,18 +17,7 @@ shared_examples 'repository_debian' do |parameter|
                parameter['repository_location']
              end
 
-  it {
-    is_expected.to contain_archive('/tmp/opensearch-dashboards.pgp').with(
-      {
-        'ensure'          => parameter['repository_ensure'],
-        'source'          => parameter['repository_gpg_key'],
-        'extract'         => true,
-        'extract_path'    => '/usr/share/keyrings',
-        'extract_command' => 'gpg --dearmor < %s > opensearch.keyring.gpg',
-        'creates'         => '/usr/share/keyrings/opensearch.keyring.gpg',
-      },
-    )
-  }
+  key = expected_repository_key(parameter)
 
   it {
     is_expected.to contain_apt__source('opensearch-dashboards').with(
@@ -37,8 +26,13 @@ shared_examples 'repository_debian' do |parameter|
         'location' => location,
         'release'  => 'stable',
         'repos'    => 'main',
-        'keyring'  => '/usr/share/keyrings/opensearch.keyring.gpg',
+        'key'      => {
+          'name'   => "opensearch-dashboards-#{key['major']}.asc",
+          'source' => key['source'],
+        },
       },
     ).that_notifies('Exec[apt_update]')
   }
+
+  it { is_expected.not_to contain_archive('/tmp/opensearch-dashboards.pgp') }
 end
