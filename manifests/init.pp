@@ -13,7 +13,10 @@
 # @param manage_repository Whether to manage the package repository
 # @param repository_ensure The status of the repository
 # @param repository_location The location of the repository
-# @param repository_gpg_key The GnuPG key of the repository
+# @param repository_gpg_key
+#   The GnuPG key of the repository. When undef, the key vendored in this module
+#   for the major version is used (OpenSearch Dashboards 2.x and 3.x repositories
+#   are signed with different keys).
 #
 # @param manage_config Whether to manage the configuration
 # @param settings Custom settings for OpenSearch Dashboards
@@ -46,7 +49,7 @@ class opensearch_dashboards (
   Boolean                                   $manage_repository         = true,
   Enum['present', 'absent']                 $repository_ensure         = 'present',
   Optional[Stdlib::HTTPUrl]                 $repository_location       = undef,
-  Stdlib::HTTPUrl                           $repository_gpg_key        = 'https://artifacts.opensearch.org/publickeys/opensearch.pgp',
+  Optional[Stdlib::HTTPUrl]                 $repository_gpg_key        = undef,
 
   ##
   ## settings
@@ -63,6 +66,16 @@ class opensearch_dashboards (
   Boolean                                   $restart_on_config_change  = true,
   Boolean                                   $restart_on_package_change = true,
 ) {
+  # the default opensearch-dashboards version is still 2. latest/supported is 3
+  # both have different gpg keys
+  # users can also provide their own key
+  $default_key = if $version and versioncmp($version, '3') >= 0 {
+    'puppet:///modules/opensearch_dashboards/opensearch-3.asc'
+  } else {
+    'puppet:///modules/opensearch_dashboards/opensearch-2.asc'
+  }
+  $real_repository_gpg_key = pick($repository_gpg_key, $default_key)
+
   $package_architecture = fact('os.hardware') ? {
     'amd64'  => 'x64',
     'arm64'  => 'arm64',

@@ -11,13 +11,12 @@ class opensearch_dashboards::repository::debian {
     false => pick($opensearch_dashboards::repository_location, "https://artifacts.opensearch.org/releases/bundle/opensearch-dashboards/${opensearch_dashboards::version[0]}.x/apt"),
   }
 
-  archive { '/tmp/opensearch-dashboards.pgp':
-    ensure          => $opensearch_dashboards::repository_ensure,
-    source          => $opensearch_dashboards::repository_gpg_key,
-    extract         => true,
-    extract_path    => '/usr/share/keyrings',
-    extract_command => 'gpg --dearmor < %s > opensearch.keyring.gpg',
-    creates         => '/usr/share/keyrings/opensearch.keyring.gpg',
+  # Not the key name used by the opensearch module, so both modules can manage
+  # their repository on the same host.
+  $key_name = if $opensearch_dashboards::version and versioncmp($opensearch_dashboards::version, '3') >= 0 {
+    'opensearch-dashboards-3.asc'
+  } else {
+    'opensearch-dashboards-2.asc'
   }
 
   apt::source { 'opensearch-dashboards':
@@ -25,7 +24,10 @@ class opensearch_dashboards::repository::debian {
     location => $location,
     release  => 'stable',
     repos    => 'main',
-    keyring  => '/usr/share/keyrings/opensearch.keyring.gpg',
+    key      => {
+      'name'   => $key_name,
+      'source' => $opensearch_dashboards::real_repository_gpg_key,
+    },
   }
 
   include apt
